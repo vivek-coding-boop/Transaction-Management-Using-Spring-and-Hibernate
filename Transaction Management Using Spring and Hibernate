@@ -1,0 +1,82 @@
+import javax.persistence.*;
+import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.util.Date;
+
+@Entity
+@Table(name = "account")
+class Account {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String holder;
+    private Double balance;
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getHolder() { return holder; }
+    public void setHolder(String holder) { this.holder = holder; }
+    public Double getBalance() { return balance; }
+    public void setBalance(Double balance) { this.balance = balance; }
+}
+
+@Entity
+@Table(name = "transaction")
+class BankTransaction {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Long fromAccount;
+    private Long toAccount;
+    private Double amount;
+    private Date timestamp = new Date();
+    public Long getId() { return id; }
+    public Long getFromAccount() { return fromAccount; }
+    public void setFromAccount(Long fromAccount) { this.fromAccount = fromAccount; }
+    public Long getToAccount() { return toAccount; }
+    public void setToAccount(Long toAccount) { this.toAccount = toAccount; }
+    public Double getAmount() { return amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
+    public Date getTimestamp() { return timestamp; }
+    public void setTimestamp(Date timestamp) { this.timestamp = timestamp; }
+}
+
+@Repository
+interface AccountRepository extends JpaRepository<Account, Long> {}
+
+@Repository
+interface TransactionRepository extends JpaRepository<BankTransaction, Long> {}
+
+@Service
+public class BankingService {
+    @Autowired
+    private AccountRepository accountRepository;
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Transactional
+    public void transferMoney(Long fromId, Long toId, Double amount) {
+        Account from = accountRepository.findById(fromId)
+            .orElseThrow(() -> new RuntimeException("Source account not found"));
+        Account to = accountRepository.findById(toId)
+            .orElseThrow(() -> new RuntimeException("Destination account not found"));
+
+        if (from.getBalance() < amount) {
+            throw new RuntimeException("Insufficient funds in source account");
+        }
+
+        from.setBalance(from.getBalance() - amount);
+        to.setBalance(to.getBalance() + amount);
+        accountRepository.save(from);
+        accountRepository.save(to);
+
+        BankTransaction tx = new BankTransaction();
+        tx.setFromAccount(fromId);
+        tx.setToAccount(toId);
+        tx.setAmount(amount);
+        tx.setTimestamp(new Date());
+        transactionRepository.save(tx);
+    }
+}
